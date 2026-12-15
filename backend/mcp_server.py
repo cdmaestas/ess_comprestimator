@@ -43,7 +43,10 @@ _SERVER_VERSION = "1.0.0"
 # Maximum time (seconds) to wait for a job before returning a "still running"
 # message.  Most sampled analyses finish well under 60 s.
 _ANALYSE_TIMEOUT_SECS = int(os.environ.get("MCP_ANALYSE_TIMEOUT", "300"))
-_POLL_INTERVAL_SECS = 0.5
+
+# Strong references to job tasks that outlive the tool call that started them
+# (asyncio only keeps weak references, so an unreferenced task can be GC'd).
+_background_jobs: set[asyncio.Task[None]] = set()
 
 # ── Startup check ──────────────────────────────────────────────────────────────
 
@@ -148,18 +151,21 @@ async def analyse_path(
     job_id = state.job_id
 
     task = asyncio.create_task(run_job(job_id))
+    _background_jobs.add(task)
+    task.add_done_callback(_background_jobs.discard)
 
-    elapsed = 0.0
-    while elapsed < _ANALYSE_TIMEOUT_SECS:
-        await asyncio.sleep(_POLL_INTERVAL_SECS)
-        elapsed += _POLL_INTERVAL_SECS
-        current = await registry.get(job_id)
-        if current is None:
-            break
-        if current.status in (JobStatus.COMPLETE, JobStatus.FAILED):
-            break
-
-    task.cancel()
+    try:
+        # shield() so that hitting the timeout leaves the job running in the
+        # background instead of cancelling it mid-flight.
+        await asyncio.wait_for(asyncio.shield(task), timeout=_ANALYSE_TIMEOUT_SECS)
+    except asyncio.TimeoutError:
+        pass  # fall through and report "still running"
+    except asyncio.CancelledError:
+        # The MCP client abandoned the call: stop the job the same way the
+        # REST API does (SIGTERM if spawned, flag if still queued).
+        state.cancelled = True
+        await registry.cancel_job(job_id)
+        raise
 
     final = await registry.get(job_id)
     if final is None:
@@ -204,7 +210,8 @@ async def list_jobs(limit: int = 10) -> str:
     rows = ["| Job ID | Path | Status | Ratio |", "|--------|------|--------|-------|"]
     for j in jobs:
         ratio = f"{j.compression_ratio:.2f}x" if j.compression_ratio else "—"
-        rows.append(f"| `{j.job_id[:8]}…` | {j.path} | {j.status.value} | {ratio} |")
+        # Full ID so it can be passed straight to comprestimator://jobs/{job_id}.
+        rows.append(f"| `{j.job_id}` | {j.path} | {j.status.value} | {ratio} |")
 
     return "\n".join(rows)
 

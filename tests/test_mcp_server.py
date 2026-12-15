@@ -227,6 +227,34 @@ class TestAnalysePath:
 
         anyio.run(body)
 
+    def test_timeout_leaves_job_running_and_it_completes(self, monkeypatch):
+        """A timeout must not cancel the job: it should finish in the background."""
+        import backend.mcp_server as mcp_mod
+        from backend.models.job import JobStatus
+
+        # Mock run takes ~4s (11 lines x 0.4s); time out well before that.
+        monkeypatch.setattr(mcp_mod, "_ANALYSE_TIMEOUT_SECS", 1)
+
+        async def body():
+            async with _connect() as client:
+                result = await client.call_tool("analyse_path", {"path": _TEST_PATH})
+                text = result.content[0].text
+                assert "still running" in text
+
+                job = (await registry.list_all())[0]
+                assert job.status != JobStatus.FAILED
+                assert job.job_id in text
+
+                # The job must run to completion even though the call returned.
+                for _ in range(100):
+                    if job.status == JobStatus.COMPLETE:
+                        break
+                    await anyio.sleep(0.1)
+                assert job.status == JobStatus.COMPLETE
+                assert job.result is not None
+
+        anyio.run(body)
+
 
 # ── Tests: list_jobs tool ─────────────────────────────────────────────────────
 
@@ -248,6 +276,18 @@ class TestListJobs:
                 text = result.content[0].text
                 assert "complete" in text
                 assert _TEST_PATH in text
+
+        anyio.run(body)
+
+    def test_full_job_id_listed(self):
+        """Full ID must be shown so it can be used with comprestimator://jobs/{id}."""
+
+        async def body():
+            async with _connect() as client:
+                await client.call_tool("analyse_path", {"path": _TEST_PATH})
+                job_id = (await registry.list_all())[0].job_id
+                result = await client.call_tool("list_jobs", {})
+                assert job_id in result.content[0].text
 
         anyio.run(body)
 
