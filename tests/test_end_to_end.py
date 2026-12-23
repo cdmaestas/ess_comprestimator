@@ -84,3 +84,36 @@ def test_excluded_entries_are_counted(analyse, tmp_path):
     assert state.result.excluded_entries == 1
     assert state.result.unreadable_files == 0
     assert state.result.scan_errors == 0
+
+
+def test_headline_ratio_covers_the_whole_sample(analyse, tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "app.log").write_bytes(_text(_MB))
+    (data / "blob.bin").write_bytes(os.urandom(4 * _MB))
+
+    state = analyse(data, exhaustive_sampling=True)
+
+    assert state.status == JobStatus.COMPLETE, state.error
+    r = state.result
+    assert r.compression_ratio == pytest.approx(1.25, rel=0.02)
+    assert r.compressible_ratio > 4
+    assert r.initial_size == pytest.approx(5)
+    assert r.compressed_size == pytest.approx(4, rel=0.02)
+    assert r.skipped_bytes_mb == pytest.approx(4)
+    assert r.sample_count == 320
+    assert not any("4x" in w for w in state.warnings), "cap advice on 1.25x data"
+
+
+def test_compressible_data_gets_the_cap_advice(analyse, tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "app.log").write_bytes(_text(_MB))
+
+    state = analyse(data, exhaustive_sampling=True)
+
+    r = state.result
+    assert r.compression_ratio > 4
+    assert r.compression_ratio == r.compressible_ratio
+    assert r.skipped_bytes_mb is None
+    assert any("4x" in w for w in state.warnings)

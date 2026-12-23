@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/minio/minlz"
@@ -109,22 +108,3 @@ func TestScanFilesSkipsExcluded(t *testing.T) {
 		t.Errorf("totalSize = %d, want 2048 (excluded file was counted)", scan.totalSize)
 	}
 }
-
-func TestParseResultsLineFormat(t *testing.T) {
-	// The Python backend regex-parses these exact phrases; keep them stable.
-	for _, phrase := range []string{
-		"Estimated Compression Ratio",
-		"Pre-compression size:",
-		"Post-compression size:",
-	} {
-		if !strings.Contains(resultsFormatCanary, phrase) {
-			t.Errorf("results output no longer contains %q — backend/models/results.py regexes will break", phrase)
-		}
-	}
-}
-
-// Canary mirroring the Printf formats in displayResults. If you change the
-// output format there, update this AND backend/models/results.py together.
-const resultsFormatCanary = `Estimated Compression Ratio %.3fx
-Pre-compression size: %v
-Post-compression size: %v`

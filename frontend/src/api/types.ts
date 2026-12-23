@@ -45,7 +45,9 @@ export interface JobState extends JobSummary {
 export interface CompressionResult {
   initial_size: number
   compressed_size: number
-  compression_ratio: number
+  compression_ratio: number // full sample: the one to provision from
+  compressible_ratio: number | null
+  sample_count: number
   num_zero_blocks: number | null
   num_non_zero_blocks: number | null
   total_blocks_read: number | null

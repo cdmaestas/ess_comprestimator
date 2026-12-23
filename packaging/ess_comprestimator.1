@@ -17,8 +17,8 @@ with an algorithm similar to the FCM hardware compressor, and reports the
 aggregate pre/post-compression sizes and the estimated ratio.
 Already-compressed or encrypted data (for example
 .BR .zip ", " .jpg ", " .mp4 )
-is detected as incompressible, excluded from the estimate, and reported
-separately.
+is detected as incompressible and counted at 1:1 in the full-sample ratio,
+which is the one to size storage from.
 .SH OPTIONS
 .TP
 .BI \-p ", " \-\-path " PATH"
@@ -59,8 +59,23 @@ Print the version and exit.
 Show usage and exit.
 .SH OUTPUT
 Progress is written to standard output while scanning and sampling.
-On completion the tool prints the estimated compression ratio and the
-pre- and post-compression sample sizes.
+On completion the tool prints:
+.TP
+.B Estimated Compression Ratio (full sample)
+Everything sampled, incompressible data included at 1:1. Size storage from
+this figure.
+.TP
+.B Compression Ratio (compressible data only)
+Incompressible data left out;
+.B n/a
+if nothing compressed. It overstates the savings for the data set as a whole.
+.TP
+.BR "Pre-compression size" ", " "Post-compression size"
+Size of everything sampled, before and after.
+.TP
+.BR Incompressible ", " Samples
+How much of the sample could not be compressed, and the number of 16 KB
+samples taken.
 .PP
 The results count files that could not be opened or read during sampling
 .RB ( "Unreadable files" ),
@@ -71,11 +86,8 @@ and entries left out by option or because they are not regular files
 Unreadable data is not part of the estimate, and a
 .B Note:
 line says so; the affected paths are listed in the error log.
-If part of the sampled data was incompressible, a further
-.B Note:
-line reports how much was excluded.
 .PP
-FCM4 drives are physically limited to 4x compression: if the estimate
+FCM4 drives are physically limited to 4x compression: if the full-sample ratio
 exceeds 4x, provision vdisksets using 4x.
 .SH EXIT STATUS
 .TP

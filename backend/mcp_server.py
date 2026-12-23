@@ -66,6 +66,8 @@ server = MCPServer(name=_SERVER_NAME, version=_SERVER_VERSION)
 def _result_to_dict(result: CompressionResult) -> dict[str, Any]:
     return {
         "compression_ratio": result.compression_ratio,
+        "compressible_ratio": result.compressible_ratio,
+        "sample_count": result.sample_count,
         "interpretation": result.interpretation,
         "initial_size_mb": round(result.initial_size, 3),
         "compressed_size_mb": round(result.compressed_size, 3),
@@ -100,14 +102,22 @@ def _format_result_md(path: str, result: CompressionResult, job_id: str) -> str:
         f"**Job ID:** `{job_id}`",
         "",
         f"**Result:** {d['interpretation']}",
-        f"**Ratio:** {d['compression_ratio']:.3f}x",
+        f"**Ratio (full sample):** {d['compression_ratio']:.3f}x",
+        "**Ratio (compressible data only):** "
+        + (
+            f"{d['compressible_ratio']:.3f}x"
+            if d["compressible_ratio"] is not None
+            else "n/a"
+        ),
         f"**Size reduction:** {d['size_reduction_pct']}%",
-        f"**Sampled data:** {d['initial_size_mb']} MB → {d['compressed_size_mb']} MB",
+        f"**Sampled data:** {d['initial_size_mb']} MB → {d['compressed_size_mb']} MB"
+        f" ({d['sample_count']} samples)",
     ]
     if d["skipped_incompressible_mb"] is not None:
         lines.append(
-            f"**Skipped (incompressible):** {d['skipped_incompressible_mb']} MB "
-            "(already-compressed or encrypted files excluded from estimate)"
+            f"**Incompressible:** {d['skipped_incompressible_mb']} MB "
+            "(already-compressed or encrypted data, counted 1:1 in the full-sample "
+            "ratio)"
         )
     if d["unreadable_files"] or d["scan_errors"]:
         lines.append(
@@ -254,17 +264,17 @@ You are an expert in IBM ESS (Elastic Storage Server) storage planning and FCM4 
   the data compresses to ~42% of its original footprint.
 - **Sampled analysis**: by default the tool samples 10% of the data. For directories under 1 GB
   consider exhaustive sampling for higher accuracy.
-- **Skipped (incompressible) data**: files like .zip, .jpg, .mp4, or encrypted volumes resist
-  compression. The tool reports the skipped volume separately. If a large fraction is skipped,
-  the reported ratio may be optimistic for the full dataset.
+- **Two ratios**: the **full-sample** ratio counts incompressible data (.zip, .jpg, .mp4,
+  encrypted) at 1:1. Size storage from this one. The **compressible-only** ratio leaves that data
+  out and overstates the savings for the whole dataset; never provision from it.
 - **Provisioning formula**: if you have D TB of raw data and a compression ratio of R (capped
   at 4x), you need at minimum D / R TB of FCM4 physical capacity.
 
 ## How to respond
 
 1. State the compression ratio and its plain-English interpretation (Excellent / Good / Moderate / Low).
-2. If skipped data is significant (>20% of sampled volume), flag it and adjust expectations.
-3. If ratio > 4x, remind the user to use 4x for vdiskset provisioning.
+2. If incompressible data is significant (>20% of sampled volume), say so.
+3. If the full-sample ratio > 4x, remind the user to use 4x for vdiskset provisioning.
 4. Provide a concrete provisioning recommendation if the user mentioned a dataset size.
 5. If files or entries could not be read, say the estimate does not cover them
    and suggest re-running with read access.

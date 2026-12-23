@@ -84,8 +84,8 @@ export default function ResultsPanel({ result, jobId }: Props) {
                 ? `${((1 - result.compressed_size / result.initial_size) * 100).toFixed(1)}%`
                 : '—'],
             result.skipped_bytes_mb != null && result.skipped_bytes_mb > 0
-              ? ['Skipped (incompressible)', (() => {
-                  const total = result.initial_size + result.skipped_bytes_mb
+              ? ['Incompressible (counted 1:1)', (() => {
+                  const total = result.initial_size
                   const pct = total > 0 ? (result.skipped_bytes_mb / total * 100).toFixed(1) : '0.0'
                   return `${fmtMB(result.skipped_bytes_mb)} (${pct}% of sample) — likely .zip, .jpg, .mp4 or encrypted files`
                 })()] : null,

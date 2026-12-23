@@ -30,7 +30,7 @@ interface Props {
 }
 
 export default function RatioTile({ result }: Props) {
-  const { compression_ratio: ratio, interpretation, conf_comp } = result
+  const { compression_ratio: ratio, compressible_ratio, interpretation, conf_comp } = result
   const b = band(ratio)
 
   return (
@@ -58,6 +58,11 @@ export default function RatioTile({ result }: Props) {
       {/* Interpretation */}
       <p style={{ fontSize: '0.875rem', color: '#c6c6c6', margin: 0 }}>
         {interpretation.replace(/^\d+\.\d+x\s*[—–-]\s*/i, '')}
+      </p>
+
+      <p style={{ fontSize: '0.75rem', color: '#8d8d8d', margin: 0 }}>
+        Full sample. Compressible data only:{' '}
+        {compressible_ratio != null ? `${compressible_ratio.toFixed(2)}×` : 'n/a'}
       </p>
 
       {/* Confidence annotation */}

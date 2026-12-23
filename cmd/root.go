@@ -346,11 +346,7 @@ func accumulateResults(intermediateResults <-chan compressResult, finalResult ch
 
 		nowTime := time.Now().UnixMilli()
 
-		// Calculate compression ratio safely
-		var ratio float64
-		if totalPost > 0 {
-			ratio = float64(totalPre) / float64(totalPost)
-		}
+		ratio := fullSampleRatio(totalPre, totalPost, totalSkipped)
 
 		fmt.Printf("\r%-80s\rRatio: %.3fx | Progress %.2f%% (%v/s)",
 			"",    // Clear the line first
@@ -471,33 +467,45 @@ func submitCompressionJobs(sampler *wr.Chooser, sampleCount int64, jobs chan<- f
 	}
 }
 
+// fullSampleRatio is the ratio to provision from: incompressible data takes
+// up its full size, so it counts 1:1 on both sides
+func fullSampleRatio(pre, post, skipped int64) float64 {
+	if post+skipped == 0 {
+		return 0
+	}
+	return float64(pre+skipped) / float64(post+skipped)
+}
+
 // displayResults prints the final compression results
 func displayResults(res compressResult, scan scanResult) {
-	var ratio float64
-	if res.postCompress > 0 {
-		ratio = float64(res.preCompress) / float64(res.postCompress)
-	} else {
+	if res.postCompress == 0 {
 		fmt.Printf("\n\nError: No data was compressed successfully (%d files could not be read)\n", res.unreadableFiles)
 		os.Exit(1)
 	}
 
+	ratio := fullSampleRatio(res.preCompress, res.postCompress, res.skippedBytes)
+	sampled := res.preCompress + res.skippedBytes
+	compressible := "n/a"
+	if res.postCompress > 0 {
+		compressible = fmt.Sprintf("%.3fx", float64(res.preCompress)/float64(res.postCompress))
+	}
+
+	// backend/models/results.py parses these lines; tests/test_end_to_end.py
+	// fails if the two drift apart
 	fmt.Println("\n\n-- Comprestimator Results ---------------")
-	fmt.Printf("Estimated Compression Ratio %.3fx\n", ratio)
+	fmt.Printf("Estimated Compression Ratio (full sample): %.3fx\n", ratio)
+	fmt.Printf("Compression Ratio (compressible data only): %v\n", compressible)
 	fmt.Printf("Pre-compression size: %v\nPost-compression size: %v\n",
-		prettyBytes(res.preCompress), prettyBytes(res.postCompress))
+		prettyBytes(sampled), prettyBytes(res.postCompress+res.skippedBytes))
+	fmt.Printf("Incompressible: %v (%.1f%%)\n",
+		prettyBytes(res.skippedBytes), 100*float64(res.skippedBytes)/float64(sampled))
+	fmt.Printf("Samples: %d\n", res.samplesProcessed)
 	fmt.Printf("Unreadable files: %d (%v)\nUnreadable entries during scan: %d\nExcluded entries: %d\n\n",
 		res.unreadableFiles, prettyBytes(res.unreadableBytes), scan.errors, scan.excluded)
 
 	if res.unreadableFiles > 0 {
 		fmt.Printf("Note: %d files (%v) could not be read during sampling and are not in the estimate. See error log for details.\n",
 			res.unreadableFiles, prettyBytes(res.unreadableBytes))
-	}
-
-	if res.skippedBytes > 0 {
-		totalSampled := res.preCompress + res.skippedBytes
-		skippedPct := 100.0 * float64(res.skippedBytes) / float64(totalSampled)
-		fmt.Printf("Note: %v of sampled data (%.1f%%) could not be compressed and was excluded from the estimate — likely already-compressed or encrypted files (e.g. .zip, .jpg, .mp4).\n",
-			prettyBytes(res.skippedBytes), skippedPct)
 	}
 
 	if ratio > FCM4_MAX_COMPRESSION_RATIO {
