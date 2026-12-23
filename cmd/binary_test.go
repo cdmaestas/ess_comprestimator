@@ -72,3 +72,29 @@ func TestExhaustiveReadsEveryBlockOnce(t *testing.T) {
 		t.Errorf("exit %d, want %q in output:\n%s", code, want, out)
 	}
 }
+
+func TestExcludedFilesAreNotReportedAsUnreadable(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "keep.dat"), text(SAMPLE_LEN))
+	writeFile(t, filepath.Join(dir, "skip.log"), text(SAMPLE_LEN))
+	writeFile(t, filepath.Join(dir, ".hidden"), text(SAMPLE_LEN))
+
+	out, code := runTool(t, "--path", dir, "--exclude", "*.log", "--exclude-hidden")
+	if code != 0 || strings.Contains(out, "could not be read") {
+		t.Errorf("exit %d, excluded files reported as unreadable:\n%s", code, out)
+	}
+}
+
+// Exclusion patterns apply to what is inside --path, not to --path itself.
+func TestExclusionsDoNotApplyToTheRoot(t *testing.T) {
+	root := filepath.Join(t.TempDir(), ".snapshots")
+	if err := os.Mkdir(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(root, "data"), text(SAMPLE_LEN))
+
+	out, code := runTool(t, "--path", root, "--exclude-hidden")
+	if code != 0 {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}

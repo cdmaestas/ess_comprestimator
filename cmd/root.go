@@ -122,7 +122,8 @@ func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, e
 	var totalSize int64
 
 	var filesProcessed int64
-	var filesSkipped int64
+	var filesSkipped int64 // could not be read
+	var excluded int64     // left out on request
 
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -133,9 +134,11 @@ func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, e
 			return nil
 		}
 
+		isRoot := path == root // exclusions apply to the contents only
+
 		// Check if hidden file/directory should be excluded
-		if excludeHidden && len(d.Name()) > 1 && d.Name()[0] == '.' {
-			filesSkipped++
+		if !isRoot && excludeHidden && len(d.Name()) > 1 && d.Name()[0] == '.' {
+			excluded++
 			if errorLogger != nil {
 				errorLogger.Printf("Skipping: %s/%s", path, d.Name())
 			}
@@ -148,8 +151,8 @@ func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, e
 		// Check if path matches any exclude patterns
 		for _, pattern := range excludePatterns {
 			matched, err := filepath.Match(pattern, d.Name())
-			if err == nil && matched {
-				filesSkipped++
+			if !isRoot && err == nil && matched {
+				excluded++
 				if errorLogger != nil {
 					errorLogger.Printf("Skipping: %s", d.Name())
 				}
@@ -185,6 +188,9 @@ func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, e
 	})
 	fmt.Printf("\r%-80s\rMapping directory | %v found so far (%v files were not read)", "", prettyBytes(totalSize), filesSkipped)
 
+	if excluded > 0 {
+		fmt.Printf("\n%d entries excluded by --exclude / --exclude-hidden", excluded)
+	}
 	if filesSkipped > 0 {
 		filesSkippedRatio := float64(filesSkipped) / float64(filesProcessed+filesSkipped)
 		fmt.Printf("\nNote: %d of %d files (%.2f%%) could not be read and are excluded from the estimate. See error log for details.\n",
