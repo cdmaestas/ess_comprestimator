@@ -156,3 +156,20 @@ def test_fails_when_no_file_can_be_read(analyse, tmp_path):
 
     assert state.status == JobStatus.FAILED
     assert "1 files could not be read" in state.error
+
+
+# The binary takes a whole percentage; 0.5 used to be accepted and cut to 0.
+@pytest.mark.parametrize("percentage", [0.1, 0.5, 10.5])
+def test_fractional_sampling_percentage_is_rejected(percentage):
+    with pytest.raises(ValueError, match="sampling_percentage"):
+        JobRequest(path="/tmp", sampling_percentage=percentage)
+
+
+def test_one_percent_sampling_runs(analyse, tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "app.log").write_bytes(_text(_MB))
+
+    state = analyse(data, sampling_percentage=1)
+
+    assert state.status == JobStatus.COMPLETE, state.error

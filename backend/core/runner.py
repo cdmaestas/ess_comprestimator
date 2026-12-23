@@ -43,7 +43,7 @@ def _build_cli_args(state: JobState) -> list[str]:
         args.append("--exhaustive-sample")
     elif req.sampling_percentage is not None:
         # v2 flag takes an integer, no % suffix
-        args += ["--sampling-percentage", str(int(req.sampling_percentage))]
+        args += ["--sampling-percentage", str(req.sampling_percentage)]
 
     if req.skip_hidden:
         args.append("--exclude-hidden")

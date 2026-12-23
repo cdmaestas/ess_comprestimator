@@ -32,11 +32,11 @@ class JobRequest(BaseModel):
         False,
         description="Sample the entire directory (most accurate, slowest)",
     )
-    sampling_percentage: Optional[float] = Field(
+    sampling_percentage: Optional[int] = Field(
         None,
-        ge=0.1,
-        le=100.0,
-        description="Percentage of directory size to sample (0.1–100). "
+        ge=1,
+        le=100,
+        description="Percentage of directory size to sample, a whole number 1–100. "
         "Mutually exclusive with exhaustive_sampling.",
     )
     exclude: List[str] = Field(
@@ -63,12 +63,6 @@ class JobRequest(BaseModel):
         False,
         description="Skip hidden files and directories (names starting with '.')",
     )
-
-    @field_validator("sampling_percentage")
-    @classmethod
-    def exclusive_with_exhaustive(cls, v: Optional[float]) -> Optional[float]:
-        # Cross-field validation is done in the API layer where both fields are visible.
-        return v
 
 
 class JobState(BaseModel):

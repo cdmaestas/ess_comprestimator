@@ -144,14 +144,14 @@ def _format_result_md(path: str, result: CompressionResult, job_id: str) -> str:
 async def analyse_path(
     path: str,
     exhaustive_sampling: bool = False,
-    sampling_percentage: float | None = None,
+    sampling_percentage: int | None = None,
     exclude: list[str] | None = None,
     skip_hidden: bool = False,
 ) -> str:
     """
     path: Absolute path to the file or directory to analyse.
     exhaustive_sampling: Scan every file (most accurate, slowest). Default false.
-    sampling_percentage: Percentage of data to sample (0.1–100). Omit for the default 10%.
+    sampling_percentage: Whole percentage of data to sample (1–100). Omit for the default 10%.
     exclude: Glob patterns or filenames to skip (e.g. '*.log', 'node_modules').
     skip_hidden: Skip hidden files and directories (names starting with '.'). Default false.
     """
