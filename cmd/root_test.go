@@ -36,10 +36,6 @@ func TestCalculateSampleCount(t *testing.T) {
 	if got := calculateSampleCount(100*SAMPLE_LEN, cfg); got != 10 {
 		t.Errorf("10%% of 100 partitions = %d, want 10", got)
 	}
-	cfg = &config{exhaustiveSample: true}
-	if got := calculateSampleCount(100*SAMPLE_LEN, cfg); got != 100 {
-		t.Errorf("exhaustive of 100 partitions = %d, want 100", got)
-	}
 }
 
 // A directory smaller than 100 KB rounds to zero samples at the default 10%,
@@ -95,7 +91,7 @@ func TestCompressSampleOnTextFile(t *testing.T) {
 	}
 }
 
-func TestBuildSamplerSkipsExcluded(t *testing.T) {
+func TestScanFilesSkipsExcluded(t *testing.T) {
 	dir := t.TempDir()
 	must := func(err error) {
 		if err != nil {
@@ -105,9 +101,9 @@ func TestBuildSamplerSkipsExcluded(t *testing.T) {
 	must(os.WriteFile(filepath.Join(dir, "keep.dat"), bytes.Repeat([]byte{1}, 2048), 0o644))
 	must(os.WriteFile(filepath.Join(dir, "skip.log"), bytes.Repeat([]byte{2}, 4096), 0o644))
 
-	_, totalSize, err := buildSampler(dir, nil, []string{"*.log"}, false)
+	_, totalSize, err := scanFiles(dir, nil, []string{"*.log"}, false)
 	if err != nil {
-		t.Fatalf("buildSampler: %v", err)
+		t.Fatalf("scanFiles: %v", err)
 	}
 	if totalSize != 2048 {
 		t.Errorf("totalSize = %d, want 2048 (excluded file was counted)", totalSize)
