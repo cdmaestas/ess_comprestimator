@@ -79,6 +79,10 @@ def _result_to_dict(result: CompressionResult) -> dict[str, Any]:
             if result.skipped_bytes_mb is not None
             else None
         ),
+        "unreadable_files": result.unreadable_files,
+        "unreadable_mb": round(result.unreadable_mb, 3),
+        "scan_errors": result.scan_errors,
+        "excluded_entries": result.excluded_entries,
         "fcm4_capped": result.compression_ratio > 4.0,
         "provisioning_note": (
             "FCM4 drives are physically limited to 4x compression. "
@@ -104,6 +108,12 @@ def _format_result_md(path: str, result: CompressionResult, job_id: str) -> str:
         lines.append(
             f"**Skipped (incompressible):** {d['skipped_incompressible_mb']} MB "
             "(already-compressed or encrypted files excluded from estimate)"
+        )
+    if d["unreadable_files"] or d["scan_errors"]:
+        lines.append(
+            f"**Not in the estimate:** {d['unreadable_files']} files "
+            f"({d['unreadable_mb']} MB) could not be read, plus "
+            f"{d['scan_errors']} entries the scan could not list"
         )
     if d["provisioning_note"]:
         lines.append(f"\n⚠️  {d['provisioning_note']}")
@@ -256,7 +266,9 @@ You are an expert in IBM ESS (Elastic Storage Server) storage planning and FCM4 
 2. If skipped data is significant (>20% of sampled volume), flag it and adjust expectations.
 3. If ratio > 4x, remind the user to use 4x for vdiskset provisioning.
 4. Provide a concrete provisioning recommendation if the user mentioned a dataset size.
-5. Suggest exhaustive sampling or a larger percentage if accuracy is important.
+5. If files or entries could not be read, say the estimate does not cover them
+   and suggest re-running with read access.
+6. Suggest exhaustive sampling or a larger percentage if accuracy is important.
 """
 
 

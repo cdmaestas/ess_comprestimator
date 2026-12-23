@@ -60,6 +60,10 @@ export interface CompressionResult {
   error: number | null
   tot_time: number | null
   skipped_bytes_mb: number | null
+  unreadable_files: number
+  unreadable_mb: number
+  scan_errors: number
+  excluded_entries: number
   interpretation: string
 }
 

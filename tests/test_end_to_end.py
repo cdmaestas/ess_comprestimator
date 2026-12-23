@@ -1,0 +1,86 @@
+"""
+End-to-end: the real Go binary, run by the job runner, parsed by the backend.
+
+Every other backend test uses MOCK_BINARY, so only this file notices when the
+binary's output and backend/models/results.py drift apart.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from backend.core import config
+from backend.core.job_registry import registry
+from backend.core.runner import run_job
+from backend.models.job import JobRequest, JobState, JobStatus
+
+_REPO = Path(__file__).resolve().parent.parent
+_MB = 1_048_576
+_TEXT = b"compressible line of text\n"
+
+
+@pytest.fixture(scope="session")
+def binary(tmp_path_factory):
+    path = tmp_path_factory.mktemp("bin") / "ess_comprestimator"
+    subprocess.run(["go", "build", "-o", str(path), "."], cwd=_REPO, check=True)
+    return str(path)
+
+
+@pytest.fixture
+def analyse(binary, monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "MOCK_BINARY", False)
+    monkeypatch.setattr(config, "COMPRESTIMATOR_PATH", binary)
+    monkeypatch.chdir(tmp_path)  # the binary writes its error log to the cwd
+
+    def run(path: Path, **options) -> JobState:
+        state = JobState(request=JobRequest(path=str(path), **options))
+
+        async def go():
+            await registry.create(state)
+            await run_job(state.job_id)
+
+        asyncio.run(go())
+        return state
+
+    return run
+
+
+def _text(size: int) -> bytes:
+    return (_TEXT * (size // len(_TEXT) + 1))[:size]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read any file")
+def test_unreadable_files_are_counted(analyse, tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "ok").write_bytes(_text(_MB))
+    locked = data / "locked"
+    locked.write_bytes(_text(20 * _MB))  # spans several jobs, counts once
+    locked.chmod(0)
+
+    state = analyse(data, exhaustive_sampling=True)
+
+    assert state.status == JobStatus.COMPLETE, state.error
+    assert state.result.unreadable_files == 1
+    assert state.result.unreadable_mb == pytest.approx(20)
+    assert state.result.initial_size == pytest.approx(1)
+    assert any("could not be read" in w for w in state.warnings)
+
+
+def test_excluded_entries_are_counted(analyse, tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "keep").write_bytes(_text(_MB))
+    (data / "skip.log").write_bytes(_text(_MB))
+
+    state = analyse(data, exclude=["*.log"])
+
+    assert state.status == JobStatus.COMPLETE, state.error
+    assert state.result.excluded_entries == 1
+    assert state.result.unreadable_files == 0
+    assert state.result.scan_errors == 0

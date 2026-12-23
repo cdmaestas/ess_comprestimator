@@ -81,6 +81,18 @@ type compressResult struct {
 	postCompress     int64
 	samplesProcessed int64
 	skippedBytes     int64
+	// unreadable is set when a file failed to open or read during sampling
+	unreadable *fileInfo
+	// totals, filled in once all results are accumulated
+	unreadableFiles int64
+	unreadableBytes int64
+}
+
+type scanResult struct {
+	files     []fileInfo
+	totalSize int64
+	errors    int64 // entries that could not be read while scanning
+	excluded  int64 // left out on request, or not a regular file
 }
 
 const VERSION = "2.1.0"
@@ -117,7 +129,7 @@ func prettyBytes(sizeInBytes int64) string {
 
 // Given a root path, recursively walk the path and list the files to sample,
 // along with their total size
-func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, excludeHidden bool) ([]fileInfo, int64, error) {
+func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, excludeHidden bool) (scanResult, error) {
 	var files []fileInfo
 	var totalSize int64
 
@@ -128,7 +140,7 @@ func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, e
 	// A --path that is itself a symlink is followed; links below it are not
 	root, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		return nil, 0, fmt.Errorf("resolving path: %w", err)
+		return scanResult{}, fmt.Errorf("resolving path: %w", err)
 	}
 
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -212,13 +224,13 @@ func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, e
 			filesSkipped, filesProcessed+filesSkipped, filesSkippedRatio*100)
 	}
 	if err != nil {
-		return nil, 0, fmt.Errorf("walking the path %q: %w", root, err)
+		return scanResult{}, fmt.Errorf("walking the path %q: %w", root, err)
 	}
 
 	if totalSize == 0 {
-		return nil, 0, fmt.Errorf("nothing to sample: no data found under %q", root)
+		return scanResult{}, fmt.Errorf("nothing to sample: no data found under %q", root)
 	}
-	return files, totalSize, nil
+	return scanResult{files, totalSize, filesSkipped, excluded}, nil
 }
 
 // newSampler builds a weighted random sampler, enabling files to be sampled
@@ -288,9 +300,13 @@ func compressorWorker(jobs <-chan fileInfo, intermediateResults chan<- compressR
 			if errorLogger != nil {
 				errorLogger.Printf("Failed to compress: %s: %v", job.path, err)
 			}
+			intermediateResults <- compressResult{unreadable: &job}
 			continue
 		}
-		intermediateResults <- compressResult{pre, post, samplesProcessed, skipped}
+		intermediateResults <- compressResult{
+			preCompress: pre, postCompress: post,
+			samplesProcessed: samplesProcessed, skippedBytes: skipped,
+		}
 	}
 }
 
@@ -301,12 +317,26 @@ func accumulateResults(intermediateResults <-chan compressResult, finalResult ch
 	var totalPost int64
 	var totalSamples int64
 	var totalSkipped int64
+	unreadable := map[string]int64{} // by path: a large file spans several jobs
 	startTime := time.Now().UnixMilli()
 	for {
 		result, more := <-intermediateResults
 		if !more {
-			finalResult <- compressResult{totalPre, totalPost, totalSamples, totalSkipped}
+			total := compressResult{
+				preCompress: totalPre, postCompress: totalPost,
+				samplesProcessed: totalSamples, skippedBytes: totalSkipped,
+				unreadableFiles: int64(len(unreadable)),
+			}
+			for _, size := range unreadable {
+				total.unreadableBytes += size
+			}
+			finalResult <- total
 			return
+		}
+
+		if result.unreadable != nil {
+			unreadable[result.unreadable.path] = result.unreadable.size
+			continue
 		}
 
 		totalPre += result.preCompress
@@ -442,19 +472,26 @@ func submitCompressionJobs(sampler *wr.Chooser, sampleCount int64, jobs chan<- f
 }
 
 // displayResults prints the final compression results
-func displayResults(res compressResult) {
+func displayResults(res compressResult, scan scanResult) {
 	var ratio float64
 	if res.postCompress > 0 {
 		ratio = float64(res.preCompress) / float64(res.postCompress)
 	} else {
-		fmt.Println("\n\nError: No data was compressed successfully")
+		fmt.Printf("\n\nError: No data was compressed successfully (%d files could not be read)\n", res.unreadableFiles)
 		os.Exit(1)
 	}
 
 	fmt.Println("\n\n-- Comprestimator Results ---------------")
 	fmt.Printf("Estimated Compression Ratio %.3fx\n", ratio)
-	fmt.Printf("Pre-compression size: %v\nPost-compression size: %v\n\n",
+	fmt.Printf("Pre-compression size: %v\nPost-compression size: %v\n",
 		prettyBytes(res.preCompress), prettyBytes(res.postCompress))
+	fmt.Printf("Unreadable files: %d (%v)\nUnreadable entries during scan: %d\nExcluded entries: %d\n\n",
+		res.unreadableFiles, prettyBytes(res.unreadableBytes), scan.errors, scan.excluded)
+
+	if res.unreadableFiles > 0 {
+		fmt.Printf("Note: %d files (%v) could not be read during sampling and are not in the estimate. See error log for details.\n",
+			res.unreadableFiles, prettyBytes(res.unreadableBytes))
+	}
 
 	if res.skippedBytes > 0 {
 		totalSampled := res.preCompress + res.skippedBytes
@@ -491,7 +528,7 @@ func runComprestimator(cmd *cobra.Command) {
 		}
 	}
 
-	files, totalSize, err := scanFiles(cfg.path, errorLogger, cfg.excludePatterns, cfg.excludeHidden)
+	scan, err := scanFiles(cfg.path, errorLogger, cfg.excludePatterns, cfg.excludeHidden)
 	if err != nil {
 		fmt.Println(err)
 		os.Exit(1)
@@ -511,12 +548,12 @@ func runComprestimator(cmd *cobra.Command) {
 	var sampleCount int64
 	var sampler *wr.Chooser
 	if cfg.exhaustiveSample {
-		for _, f := range files {
+		for _, f := range scan.files {
 			sampleCount += blockCount(f.size)
 		}
 	} else {
-		sampleCount = calculateSampleCount(totalSize, cfg)
-		if sampler, err = newSampler(files); err != nil {
+		sampleCount = calculateSampleCount(scan.totalSize, cfg)
+		if sampler, err = newSampler(scan.files); err != nil {
 			fmt.Println(err)
 			os.Exit(1)
 		}
@@ -525,7 +562,7 @@ func runComprestimator(cmd *cobra.Command) {
 	go accumulateResults(intermediateResults, finalResult, sampleCount)
 
 	if cfg.exhaustiveSample {
-		submitExhaustiveJobs(files, jobs)
+		submitExhaustiveJobs(scan.files, jobs)
 	} else {
 		submitCompressionJobs(sampler, sampleCount, jobs)
 	}
@@ -535,5 +572,5 @@ func runComprestimator(cmd *cobra.Command) {
 	close(intermediateResults)
 
 	res := <-finalResult
-	displayResults(res)
+	displayResults(res, scan)
 }

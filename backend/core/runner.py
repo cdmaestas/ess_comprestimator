@@ -66,6 +66,9 @@ async def _mock_run(state: JobState) -> None:
         "Estimated Compression Ratio 2.400x",
         "Pre-compression size: 128.00 MB",
         "Post-compression size: 53.33 MB",
+        "Unreadable files: 0 (0.00 bytes)",
+        "Unreadable entries during scan: 0",
+        "Excluded entries: 0",
         "",
         "Note: FCM4 drives are limited to 4x physical space. Use a compression ratio of 4x when provisioning vdisksets.",
     ]

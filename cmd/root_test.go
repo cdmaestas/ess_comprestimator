@@ -101,12 +101,12 @@ func TestScanFilesSkipsExcluded(t *testing.T) {
 	must(os.WriteFile(filepath.Join(dir, "keep.dat"), bytes.Repeat([]byte{1}, 2048), 0o644))
 	must(os.WriteFile(filepath.Join(dir, "skip.log"), bytes.Repeat([]byte{2}, 4096), 0o644))
 
-	_, totalSize, err := scanFiles(dir, nil, []string{"*.log"}, false)
+	scan, err := scanFiles(dir, nil, []string{"*.log"}, false)
 	if err != nil {
 		t.Fatalf("scanFiles: %v", err)
 	}
-	if totalSize != 2048 {
-		t.Errorf("totalSize = %d, want 2048 (excluded file was counted)", totalSize)
+	if scan.totalSize != 2048 {
+		t.Errorf("totalSize = %d, want 2048 (excluded file was counted)", scan.totalSize)
 	}
 }
 

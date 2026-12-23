@@ -38,6 +38,11 @@ _RE_SKIPPED = re.compile(
 )
 
 
+_RE_UNREADABLE = re.compile(r"Unreadable files:\s+(\d+)\s+\(([\d.]+)\s*(\w+)\)")
+_RE_SCAN_ERRORS = re.compile(r"Unreadable entries during scan:\s+(\d+)")
+_RE_EXCLUDED = re.compile(r"Excluded entries:\s+(\d+)")
+
+
 def _parse_size_mb(value: str, unit: str) -> float:
     key = unit.lower()
     if key not in _UNITS_TO_MB:
@@ -66,6 +71,12 @@ class CompressionResult(BaseModel):
     # expressed in MB. None when all sampled data was compressible.
     skipped_bytes_mb: Optional[float] = None
 
+    # Data the estimate does not cover
+    unreadable_files: int = 0
+    unreadable_mb: float = 0.0
+    scan_errors: int = 0
+    excluded_entries: int = 0
+
     interpretation: str = ""
 
     @classmethod
@@ -76,7 +87,13 @@ class CompressionResult(BaseModel):
         post_m = _RE_POST.search(stdout)
         skipped_m = _RE_SKIPPED.search(stdout)
 
-        if not (ratio_m and pre_m and post_m):
+        unreadable_m = _RE_UNREADABLE.search(stdout)
+        scan_m = _RE_SCAN_ERRORS.search(stdout)
+        excluded_m = _RE_EXCLUDED.search(stdout)
+
+        if not (
+            ratio_m and pre_m and post_m and unreadable_m and scan_m and excluded_m
+        ):
             raise ValueError(
                 "Could not find compression results in binary output. "
                 "Check the job log for errors."
@@ -105,5 +122,9 @@ class CompressionResult(BaseModel):
             compressed_size=compressed_size,
             compression_ratio=ratio,
             skipped_bytes_mb=skipped_bytes_mb,
+            unreadable_files=int(unreadable_m.group(1)),
+            unreadable_mb=_parse_size_mb(unreadable_m.group(2), unreadable_m.group(3)),
+            scan_errors=int(scan_m.group(1)),
+            excluded_entries=int(excluded_m.group(1)),
             interpretation=interpretation,
         )
