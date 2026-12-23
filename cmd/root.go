@@ -364,7 +364,11 @@ func calculateSampleCount(totalSize int64, cfg *config) int64 {
 		return partitionCount
 	}
 	sampleRatio := float64(cfg.samplingPercentage) / 100.0
-	return int64(float64(partitionCount) * sampleRatio)
+	n := int64(float64(partitionCount) * sampleRatio)
+	if totalSize > 0 {
+		return max(n, 1) // small data sets must not round down to nothing
+	}
+	return n
 }
 
 // submitCompressionJobs generates and submits compression work to the job channel

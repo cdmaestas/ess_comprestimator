@@ -42,6 +42,20 @@ func TestCalculateSampleCount(t *testing.T) {
 	}
 }
 
+// A directory smaller than 100 KB rounds to zero samples at the default 10%,
+// which used to end in "No data was compressed successfully".
+func TestCalculateSampleCountTakesAtLeastOne(t *testing.T) {
+	cfg := &config{samplingPercentage: 10}
+	for _, size := range []int64{1, SAMPLE_LEN / 2, SAMPLE_LEN, 9 * SAMPLE_LEN} {
+		if got := calculateSampleCount(size, cfg); got != 1 {
+			t.Errorf("calculateSampleCount(%d) = %d, want 1", size, got)
+		}
+	}
+	if got := calculateSampleCount(0, cfg); got != 0 {
+		t.Errorf("calculateSampleCount(0) = %d, want 0", got)
+	}
+}
+
 // minlz.TryEncode must return non-nil for clearly compressible input at the
 // level the tool uses — if this fails, every sample is misclassified as
 // incompressible and the binary reports "No data was compressed successfully"
