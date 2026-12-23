@@ -125,7 +125,13 @@ func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, e
 	var filesSkipped int64 // could not be read
 	var excluded int64     // left out on request
 
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	// A --path that is itself a symlink is followed; links below it are not
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, 0, fmt.Errorf("resolving path: %w", err)
+	}
+
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			filesSkipped++
 			if errorLogger != nil {
@@ -167,6 +173,15 @@ func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, e
 			return nil
 		}
 
+		// Symlinks, pipes, sockets and devices hold no data of their own here
+		if !d.Type().IsRegular() {
+			excluded++
+			if errorLogger != nil {
+				errorLogger.Printf("Skipping non-regular file: %s", path)
+			}
+			return nil
+		}
+
 		info, err := d.Info()
 		if err != nil {
 			filesSkipped++
@@ -189,7 +204,7 @@ func scanFiles(root string, errorLogger *log.Logger, excludePatterns []string, e
 	fmt.Printf("\r%-80s\rMapping directory | %v found so far (%v files were not read)", "", prettyBytes(totalSize), filesSkipped)
 
 	if excluded > 0 {
-		fmt.Printf("\n%d entries excluded by --exclude / --exclude-hidden", excluded)
+		fmt.Printf("\n%d entries excluded (by option, or not a regular file)", excluded)
 	}
 	if filesSkipped > 0 {
 		filesSkippedRatio := float64(filesSkipped) / float64(filesProcessed+filesSkipped)

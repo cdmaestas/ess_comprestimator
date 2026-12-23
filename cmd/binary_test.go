@@ -98,3 +98,27 @@ func TestExclusionsDoNotApplyToTheRoot(t *testing.T) {
 		t.Errorf("exit %d:\n%s", code, out)
 	}
 }
+
+// A link inside the tree must not pull in data from outside it, while a
+// --path that is itself a link is still followed.
+func TestSymlinksInsideTheTreeAreNotFollowed(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "outside")
+	writeFile(t, outside, text(4*SAMPLE_LEN))
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "inside"), text(1000))
+	if err := os.Symlink(outside, filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	rootLink := filepath.Join(t.TempDir(), "root")
+	if err := os.Symlink(dir, rootLink); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{dir, rootLink} {
+		out, code := runTool(t, "--path", path, "--exhaustive-sample")
+		want := "Pre-compression size: " + prettyBytes(1000)
+		if code != 0 || !strings.Contains(out, want) {
+			t.Errorf("%s: exit %d, want %q in:\n%s", path, code, want, out)
+		}
+	}
+}
