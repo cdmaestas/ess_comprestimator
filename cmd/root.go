@@ -478,8 +478,8 @@ func fullSampleRatio(pre, post, skipped int64) float64 {
 
 // displayResults prints the final compression results
 func displayResults(res compressResult, scan scanResult) {
-	if res.postCompress == 0 {
-		fmt.Printf("\n\nError: No data was compressed successfully (%d files could not be read)\n", res.unreadableFiles)
+	if res.preCompress+res.skippedBytes == 0 {
+		fmt.Printf("\n\nError: No data could be sampled (%d files could not be read)\n", res.unreadableFiles)
 		os.Exit(1)
 	}
 

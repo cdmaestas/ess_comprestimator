@@ -95,7 +95,9 @@ exceeds 4x, provision vdisksets using 4x.
 Success.
 .TP
 .B 1
-Invalid arguments, unreadable path, or no data could be compressed.
+Invalid arguments, unreadable path, or nothing to sample (an empty tree, or no
+file could be read). Entirely incompressible data is not an error: it reports
+1.000x.
 .SH EXAMPLES
 .PP
 Estimate with the default 10% sample:

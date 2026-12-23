@@ -117,3 +117,42 @@ def test_compressible_data_gets_the_cap_advice(analyse, tmp_path):
     assert r.compression_ratio == r.compressible_ratio
     assert r.skipped_bytes_mb is None
     assert any("4x" in w for w in state.warnings)
+
+
+def test_entirely_incompressible_data_reports_1x(analyse, tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "blob.bin").write_bytes(os.urandom(2 * _MB))
+
+    state = analyse(data)
+
+    assert state.status == JobStatus.COMPLETE, state.error
+    assert state.result.compression_ratio == 1.0
+    assert state.result.compressible_ratio is None
+    assert state.result.skipped_bytes_mb == state.result.initial_size
+
+
+@pytest.mark.parametrize("contents", [{}, {"empty": b""}], ids=["no files", "0 bytes"])
+def test_nothing_to_sample_fails_with_a_clear_error(analyse, tmp_path, contents):
+    data = tmp_path / "data"
+    data.mkdir()
+    for name, body in contents.items():
+        (data / name).write_bytes(body)
+
+    state = analyse(data)
+
+    assert state.status == JobStatus.FAILED
+    assert "nothing to sample" in state.error
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read any file")
+def test_fails_when_no_file_can_be_read(analyse, tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "locked").write_bytes(_text(_MB))
+    (data / "locked").chmod(0)
+
+    state = analyse(data)
+
+    assert state.status == JobStatus.FAILED
+    assert "1 files could not be read" in state.error
