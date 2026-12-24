@@ -60,7 +60,7 @@ def _validate_request(req: JobRequest) -> None:
     # Overwrites req.path so the rest of the pipeline sees the real path, not a
     # symlink or relative reference that could resolve differently in the subprocess.
     try:
-        req.path = resolve_analysis_path(req.path)
+        req.path = resolve_analysis_path(req.path, config.SCAN_ROOTS)
     except PathNotAllowedError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from None
     except PathError as exc:

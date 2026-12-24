@@ -138,7 +138,7 @@ async def analyse_path(
     """
     # Same confinement as the REST API; raises, so the client sees a tool error.
     req = JobRequest(
-        path=resolve_analysis_path(path),
+        path=resolve_analysis_path(path, config.SCAN_ROOTS),
         exhaustive_sampling=exhaustive_sampling,
         sampling_percentage=sampling_percentage,
         exclude=exclude or [],
