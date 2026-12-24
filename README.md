@@ -26,10 +26,8 @@ releases are safe to use.
 
 ## Installation
 
-> **Architecture:** release packages are built on an Apple Silicon Mac and an
-> x86-64 Linux machine, and carry binaries for that architecture only. Use the
-> `-arm64.dmg` on macOS and the x86-64 packages on Linux. The Intel `.dmg` and
-> the Linux `arm64` packages contain binaries for the wrong architecture.
+> **Architecture:** release packages are built for Apple Silicon Macs and x86-64
+> Linux only. On an Intel Mac or arm64 Linux, run from source.
 
 ### macOS
 
@@ -175,12 +173,11 @@ Output (platform-dependent):
 | Platform | Output |
 |----------|--------|
 | macOS (Apple Silicon) | `dist-electron/Comprestimator-1.0.0-arm64.dmg` |
-| macOS (Intel) | `dist-electron/Comprestimator-1.0.0.dmg` |
 | Linux | `dist-electron/Comprestimator-1.0.0.AppImage` |
 | Linux | `dist-electron/comprestimator_1.0.0_amd64.deb` |
 | Linux | `dist-electron/comprestimator-1.0.0.x86_64.rpm` |
 
-> **Note:** The build always produces both macOS architectures, but each `.dmg` only contains binaries compiled on the host machine. Build on Apple Silicon for the `-arm64.dmg`; build on Intel for the x64 `.dmg`. To target only your architecture, set `"arch": ["arm64"]` (or `["x64"]`) in `electron/package.json`.
+> **Note:** `electron/package.json` targets Apple Silicon on macOS and x86-64 on Linux, and the binaries are always compiled for the machine you build on. To build on an Intel Mac or arm64 Linux, first set `arch` there to match, or the package will not run.
 
 You can skip steps that are already up to date:
 

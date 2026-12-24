@@ -43,11 +43,9 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Symlinks inside the tree are no longer followed out of it.
 - Excluded files are no longer reported as unreadable.
 - MCP: a timed-out job keeps running, and `list_jobs` shows full job IDs.
-
-### Known issues
-
-- The Intel `.dmg` and the Linux `arm64` packages carry binaries built for the
-  other architecture.
+- Release packages are built only for Apple Silicon Macs and x86-64 Linux. The
+  Intel `.dmg` and the Linux `arm64` AppImage and `.deb` are gone: they carried
+  binaries built for the other architecture.
 
 ## [2.1.0] - 2026-08-19
 
