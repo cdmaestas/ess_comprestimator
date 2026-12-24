@@ -7,6 +7,44 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.2.0] - unreleased
+
+> **Rerun earlier estimates on mixed data: they may be too high.** Versions
+> 2.0.1, 2.0.1.1 and 2.1.0 left incompressible samples out of the ratio. On 20 MB
+> of logs next to 80 MB of random data they report about 6x, where the data as a
+> whole shrinks about 1.2x. Storage sized from such a figure is too small.
+
+### Changed
+
+- **The estimated ratio now covers the whole sample**, with incompressible data
+  counted at 1:1. The 4x FCM4 cap and provisioning advice follow it. The old
+  figure is shown as the compressible-only ratio.
+- **Breaking:** the binary's result lines changed. In the API and CSV,
+  `compression_ratio`, `initial_size` and `compressed_size` now cover the whole
+  sample, and the CSV has new columns.
+- The API and MCP tool take `sampling_percentage` as a whole number from 1 to 100.
+- The MCP tool is confined to the same paths as the REST API.
+
+### Added
+
+- `COMPRESTIMATOR_SCAN_ROOTS` to allow Storage Scale mounts such as `/gpfs/fs1`.
+- Counts of unreadable files, unreadable scan entries and excluded entries.
+
+### Fixed
+
+- Entirely incompressible data reports 1.0x instead of failing.
+- Small directories no longer round down to zero samples and fail.
+- `--exhaustive-sample` reads every block once; it used to sample at random and
+  miss files.
+- Symlinks inside the tree are no longer followed out of it.
+- Excluded files are no longer reported as unreadable.
+- MCP: a timed-out job keeps running, and `list_jobs` shows full job IDs.
+
+### Known issues
+
+- The Intel `.dmg` and the Linux `arm64` packages carry binaries built for the
+  other architecture.
+
 ## [2.1.0] - 2026-08-19
 
 ### Fixed
