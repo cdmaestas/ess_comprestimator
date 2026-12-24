@@ -19,7 +19,6 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
-import pathlib
 from typing import List
 
 from fastapi import (
@@ -34,6 +33,11 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from backend.core import config
 from backend.core.job_registry import registry
+from backend.core.paths import (
+    PathError,
+    PathNotAllowedError,
+    resolve_analysis_path,
+)
 from backend.core.runner import _is_minlz_error, run_job
 from backend.models.job import JobRequest, JobState, JobStatus, JobSummary
 from backend.models.results import CompressionResult
@@ -53,50 +57,14 @@ def _validate_request(req: JobRequest) -> None:
             detail="exhaustive_sampling and sampling_percentage are mutually exclusive",
         )
 
-    # Resolve to a canonical absolute path (follows symlinks, verifies existence).
     # Overwrites req.path so the rest of the pipeline sees the real path, not a
     # symlink or relative reference that could resolve differently in the subprocess.
     try:
-        real = pathlib.Path(req.path).resolve(strict=True)
-    except (OSError, ValueError):
-        raise HTTPException(
-            status_code=422,
-            detail=f"Path does not exist or cannot be resolved: {req.path}",
-        )
-
-    if not real.is_file() and not real.is_dir():
-        raise HTTPException(
-            status_code=422,
-            detail="Path must point to a regular file or directory",
-        )
-
-    # Confine analysis to directories the local user owns or that are explicitly
-    # intended for user data. This prevents another local process or a malicious
-    # localhost request from probing sensitive system paths like /etc or /root.
-    # Roots are resolved (symlinks followed) so the prefix comparison is always
-    # between two canonical paths — on macOS /tmp -> /private/tmp without this
-    # the check silently rejects valid paths inside /tmp.
-    _allowed: list[pathlib.Path] = [pathlib.Path.home().resolve()]
-    for _extra in ("/Volumes", "/media", "/mnt", "/tmp", "/private/tmp"):
-        _p = pathlib.Path(_extra)
-        if _p.exists():
-            _allowed.append(_p.resolve())
-
-    real_str = str(real)
-    if not any(
-        real_str == str(root) or real_str.startswith(str(root) + "/")
-        for root in _allowed
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail=(
-                "Path is outside the allowed analysis roots "
-                "(home directory, /Volumes, /media, /mnt, /tmp). "
-                "Only user-owned locations may be analysed."
-            ),
-        )
-
-    req.path = str(real)
+        req.path = resolve_analysis_path(req.path)
+    except PathNotAllowedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from None
+    except PathError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 async def _check_capacity() -> None:
