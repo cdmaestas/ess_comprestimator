@@ -95,7 +95,7 @@ type scanResult struct {
 	excluded  int64 // left out on request, or not a regular file
 }
 
-const VERSION = "2.1.0"
+const VERSION = "2.2.0"
 
 // Compression level used for sampling. LevelBalanced is deliberate:
 // minlz's fast levels (LevelSuperFast, LevelFastest) fall back to a pure-Go

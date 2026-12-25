@@ -2,8 +2,8 @@
 # build.sh — end-to-end packaging pipeline
 #
 # Outputs (host-dependent):
-#   macOS  →  dist-electron/Comprestimator-1.0.0.dmg  (arm64 + x64)
-#   Linux  →  dist-electron/Comprestimator-1.0.0.AppImage  (x64, arm64)
+#   macOS  →  dist-electron/Comprestimator-1.0.0-arm64.dmg  (Apple Silicon)
+#   Linux  →  dist-electron/Comprestimator-1.0.0.AppImage  (x64)
 #             dist-electron/comprestimator_1.0.0_amd64.deb
 #             dist-electron/comprestimator-1.0.0.x86_64.rpm
 #

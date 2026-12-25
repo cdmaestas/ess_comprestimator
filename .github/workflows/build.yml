@@ -197,8 +197,12 @@ jobs:
       # with unsigned RPMs rather than failing the whole run.
       - name: Import GPG signing key
         if: ${{ env.HAS_GPG_KEY == 'true' }}
+        env:
+          # Passed as data: interpolating a secret into the script text would
+          # let its contents be read as shell syntax.
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
-          echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
           KEY_ID=$(gpg --list-secret-keys --keyid-format LONG 2>/dev/null \
             | grep "^sec" | head -1 | awk '{print $2}' | cut -d'/' -f2)
           echo "GPG_KEY_ID=$KEY_ID" >> "$GITHUB_ENV"

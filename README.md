@@ -26,6 +26,9 @@ releases are safe to use.
 
 ## Installation
 
+> **Architecture:** release packages are built for Apple Silicon Macs and x86-64
+> Linux only. On an Intel Mac or arm64 Linux, run from source.
+
 ### macOS
 
 1. Open the `.dmg` file and drag **Comprestimator** into your Applications folder.
@@ -55,8 +58,8 @@ AppImage bundles everything and needs no install. It does require FUSE to mount 
 sudo apt install libfuse2
 
 # Make executable and run
-chmod +x Comprestimator-1.0.0.AppImage
-./Comprestimator-1.0.0.AppImage
+chmod +x Comprestimator-<version>.AppImage
+./Comprestimator-<version>.AppImage
 ```
 
 > On Fedora / RHEL: `sudo dnf install fuse` if the AppImage fails to start.
@@ -64,7 +67,7 @@ chmod +x Comprestimator-1.0.0.AppImage
 #### .deb (Ubuntu, Debian, Pop!\_OS, Linux Mint …)
 
 ```bash
-sudo apt install ./comprestimator_1.0.0_amd64.deb
+sudo apt install ./comprestimator_<version>_amd64.deb
 ```
 
 After install, launch **Comprestimator** from your application menu, or run `comprestimator` in a terminal.
@@ -72,7 +75,7 @@ After install, launch **Comprestimator** from your application menu, or run `com
 #### .rpm (RHEL, Fedora, CentOS, Rocky Linux …)
 
 ```bash
-sudo dnf install ./comprestimator-1.0.0.x86_64.rpm
+sudo dnf install ./comprestimator-<version>.x86_64.rpm
 ```
 
 After install, launch **Comprestimator** from your application menu, or run `comprestimator` in a terminal.
@@ -84,28 +87,31 @@ After install, launch **Comprestimator** from your application menu, or run `com
 1. **Enter a path** — type or paste the full path to the directory you want to analyse.
 2. **Choose a sampling mode:**
    - *Auto (default)* — samples 10% of the data. For a full scan, choose Exhaustive.
-   - *Exhaustive* — reads every file; most accurate but slowest.
-   - *Percentage* — enter a custom sample percentage (e.g. `25`).
+   - *Exhaustive* — reads every block of every file once; most accurate but slowest.
+   - *Percentage* — enter a whole sample percentage from 1 to 100 (e.g. `25`).
 3. **Optional filters:**
    - *Skip hidden files* — ignore dotfiles and hidden directories.
-   - *Exclude patterns* — comma-separated filenames or globs (e.g. `*.log`, `node_modules`).
+   - *Exclude patterns* — filenames or globs, added with Enter or a comma (e.g. `*.log`, `node_modules`).
 4. Click **Run** and watch the live log output.
 5. When the job completes, the **Results** panel shows:
-   - Estimated compression ratio and interpretation (Excellent / Good / Moderate / Low)
+   - Estimated compression ratio for the full sample, with an interpretation (Excellent / Good / Moderate / Low), and the ratio of the compressible data alone
    - Size reduction percentage and before/after chart
-   - Sample size, run time
+   - Sample size, incompressible share, and any unreadable or excluded entries
    - **Download CSV** to export the raw numbers.
 
-> Jobs are queued — you can submit multiple runs and they execute one at a time. Previous jobs remain visible in the list on the home screen.
+> Up to three jobs run at once (`MAX_CONCURRENT_JOBS`); further submissions are refused until one finishes. Previous jobs stay listed on the home screen until the server restarts.
 
 ---
 
 ## Understanding the results
 
-- **Estimated Compression Ratio** — e.g. `3.5x` means data compresses to ~28% of its original size.
-- **FCM4 drive cap** — FCM4 drives are physically limited to 4x compression. If the estimate exceeds 4x, use 4x when provisioning vdisksets.
-- **Sampling accuracy** — the default 10% sample gives good accuracy for most workloads, especially for directories with uniform file types or directories larger than 1 GB. For very large directories (100 TB+) even 1% sampling provides reliable results.
-- **Skipped (incompressible)** — if the results panel shows a "Skipped" row, some sampled data could not be compressed (e.g. `.zip`, `.jpg`, `.mp4`, or encrypted files). These samples are excluded from the ratio estimate, which therefore reflects only the compressible portion of your data. If a large percentage is skipped, the ratio may be optimistic for the full dataset.
+- **Estimated Compression Ratio (full sample)** — everything sampled, with incompressible data counted at 1:1. **Size storage from this figure.** `2.0x` means the data takes about half its original space.
+- **Compression Ratio (compressible data only)** — leaves incompressible data out. It shows how well the rest compresses and overstates the savings for the data set as a whole.
+- **Incompressible** — the part of the sample that would not shrink (e.g. `.zip`, `.jpg`, `.mp4` or encrypted files).
+- **FCM4 drive cap** — FCM4 drives are physically limited to 4x compression. If the full-sample ratio exceeds 4x, use 4x when provisioning vdisksets.
+- **Sampling accuracy** — a sampled run is an estimate: by default 10% of the data is sampled, at random, weighted by file size. Small or very mixed directories vary more between runs; use exhaustive sampling when the figure matters.
+- **Unreadable files** — files that could not be opened or read are not in the estimate. They are counted in the results.
+- **What is sampled** — regular files only. Symlinks below the chosen path are not followed.
 
 ---
 
@@ -141,7 +147,7 @@ Set the same variable in your MCP host's `env` block if you use the MCP server. 
 
 ### API response filtering
 
-Internal fields such as the subprocess PID are stripped from all API responses and never exposed to the caller.
+The subprocess handle is kept outside the job state, so it is not part of any API response.
 
 ---
 
@@ -155,8 +161,8 @@ The packaged desktop app bundles the backend, frontend, and Go binary into a dou
 
 | Tool | macOS | Linux |
 |------|-------|-------|
-| Go 1.21+ | `brew install go` | `sudo apt install golang-go` |
-| Python 3.9+ | `brew install python` | `sudo apt install python3 python3-venv` |
+| Go 1.26.2+ | `brew install go` | [go.dev/dl](https://go.dev/dl/) (distro packages are often older) |
+| Python 3.10+ | `brew install python` | `sudo apt install python3 python3-venv` |
 | Node 18+ | `brew install node` | `sudo apt install nodejs npm` |
 
 > **Go is required** — the build will fail if `go` is not found on PATH.
@@ -180,12 +186,11 @@ Output (platform-dependent):
 | Platform | Output |
 |----------|--------|
 | macOS (Apple Silicon) | `dist-electron/Comprestimator-1.0.0-arm64.dmg` |
-| macOS (Intel) | `dist-electron/Comprestimator-1.0.0.dmg` |
 | Linux | `dist-electron/Comprestimator-1.0.0.AppImage` |
 | Linux | `dist-electron/comprestimator_1.0.0_amd64.deb` |
 | Linux | `dist-electron/comprestimator-1.0.0.x86_64.rpm` |
 
-> **Note:** The build always produces both macOS architectures, but each `.dmg` only contains binaries compiled on the host machine. Build on Apple Silicon for the `-arm64.dmg`; build on Intel for the x64 `.dmg`. To target only your architecture, set `"arch": ["arm64"]` (or `["x64"]`) in `electron/package.json`.
+> **Note:** `electron/package.json` targets Apple Silicon on macOS and x86-64 on Linux, and the binaries are always compiled for the machine you build on. To build on an Intel Mac or arm64 Linux, first set `arch` there to match, or the package will not run.
 
 You can skip steps that are already up to date:
 
@@ -261,7 +266,7 @@ any Mac.
 
 ### Requirements
 
-- Go 1.21+ (to build) or a pre-compiled `ess_comprestimator` binary
+- Go 1.26.2+ (to build) or a pre-compiled `ess_comprestimator` binary
 
 ### Build the binary
 
@@ -282,7 +287,7 @@ Works on Linux (x86_64) and macOS (arm64, x86_64).
 | Flag | Description |
 |------|-------------|
 | *(default)* | 10% sample |
-| `--exhaustive-sample` | Scan entire directory — most accurate, slowest |
+| `--exhaustive-sample` | Read every block once — most accurate, slowest |
 | `--sampling-percentage 25` | Sample a specific percentage (integer, no `%`) |
 
 #### Filter options
@@ -340,7 +345,7 @@ Run with the mock binary (no Go binary needed):
 MOCK_BINARY=true ./dev.sh
 ```
 
-Run backend tests:
+Run backend tests (the end-to-end tests build the binary, so Go is needed):
 
 ```bash
 python3 -m pytest tests/ -v
@@ -401,8 +406,8 @@ analysis jobs and reason about the results conversationally.
 ### Prerequisites
 
 The MCP server is a Python module inside the existing `backend/` package. It
-requires Python 3.10+ (the `.venv` created by `dev.sh` uses Python 3.11) and
-the `mcp` package, which is already listed in `backend/requirements.txt`.
+requires Python 3.10+ (`dev.sh` creates `.venv` with whatever `python3` is on
+your PATH) and the `mcp` package, which is already listed in `backend/requirements.txt`.
 
 If you have not run `dev.sh` yet, create the venv first:
 
@@ -429,14 +434,9 @@ For production use (after running `make`):
 The server exits immediately with an error if the Go binary is missing and
 `MOCK_BINARY` is not set.
 
-### Connecting to Bob
+### Connecting an MCP host
 
-The server is pre-registered in `.bob/mcp.json`. Bob picks it up automatically;
-no manual steps are needed. It is configured with `MOCK_BINARY=true` by default
-so it works without building the binary first.
-
-To switch to real analysis, remove the `MOCK_BINARY` env override from
-`.bob/mcp.json`:
+Register the server in your host's MCP configuration:
 
 ```json
 "comprestimator": {
@@ -445,6 +445,8 @@ To switch to real analysis, remove the `MOCK_BINARY` env override from
   "cwd": "/path/to/ess_comprestimator"
 }
 ```
+
+Add `"env": {"MOCK_BINARY": "true"}` to try it without building the binary.
 
 ### Tools
 
@@ -459,7 +461,7 @@ To switch to real analysis, remove the `MOCK_BINARY` env override from
 |-----------|------|---------|-------------|
 | `path` | string | **required** | Absolute path to the file or directory to analyse |
 | `exhaustive_sampling` | boolean | `false` | Scan every file — most accurate, slowest |
-| `sampling_percentage` | number | `null` (10%) | Custom sample percentage (0.1–100) |
+| `sampling_percentage` | integer | `null` (10%) | Custom sample percentage (1–100) |
 | `exclude` | string[] | `[]` | Glob patterns or filenames to skip |
 | `skip_hidden` | boolean | `false` | Skip files and directories starting with `.` |
 
