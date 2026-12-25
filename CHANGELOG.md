@@ -7,7 +7,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [2.2.0] - unreleased
+## [2.2.0] - 2026-12-25
 
 > **Rerun earlier estimates on mixed data: they may be too high.** This affects
 > only this fork's versions 2.0.1, 2.0.1.1 and 2.1.0, which left incompressible
@@ -105,7 +105,8 @@ Packaging fix only (author metadata for Linux `.deb`/`.rpm`).
 Introduced the `minlz.TryEncode` + `LevelSuperFast` combination, which skips
 incompressible samples and leaves them out of the ratio.
 
-[Unreleased]: https://github.com/cdmaestas/ess_comprestimator/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/cdmaestas/ess_comprestimator/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/cdmaestas/ess_comprestimator/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/cdmaestas/ess_comprestimator/compare/v2.0.1.1...v2.1.0
 [2.0.1.1]: https://github.com/cdmaestas/ess_comprestimator/compare/v2.0.1...v2.0.1.1
 [2.0.1]: https://github.com/cdmaestas/ess_comprestimator/releases/tag/v2.0.1
