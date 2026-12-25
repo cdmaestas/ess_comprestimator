@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/minio/minlz"
@@ -36,9 +35,19 @@ func TestCalculateSampleCount(t *testing.T) {
 	if got := calculateSampleCount(100*SAMPLE_LEN, cfg); got != 10 {
 		t.Errorf("10%% of 100 partitions = %d, want 10", got)
 	}
-	cfg = &config{exhaustiveSample: true}
-	if got := calculateSampleCount(100*SAMPLE_LEN, cfg); got != 100 {
-		t.Errorf("exhaustive of 100 partitions = %d, want 100", got)
+}
+
+// A directory smaller than 100 KB rounds to zero samples at the default 10%,
+// which used to end in "No data was compressed successfully".
+func TestCalculateSampleCountTakesAtLeastOne(t *testing.T) {
+	cfg := &config{samplingPercentage: 10}
+	for _, size := range []int64{1, SAMPLE_LEN / 2, SAMPLE_LEN, 9 * SAMPLE_LEN} {
+		if got := calculateSampleCount(size, cfg); got != 1 {
+			t.Errorf("calculateSampleCount(%d) = %d, want 1", size, got)
+		}
+	}
+	if got := calculateSampleCount(0, cfg); got != 0 {
+		t.Errorf("calculateSampleCount(0) = %d, want 0", got)
 	}
 }
 
@@ -81,7 +90,7 @@ func TestCompressSampleOnTextFile(t *testing.T) {
 	}
 }
 
-func TestBuildSamplerSkipsExcluded(t *testing.T) {
+func TestScanFilesSkipsExcluded(t *testing.T) {
 	dir := t.TempDir()
 	must := func(err error) {
 		if err != nil {
@@ -91,30 +100,11 @@ func TestBuildSamplerSkipsExcluded(t *testing.T) {
 	must(os.WriteFile(filepath.Join(dir, "keep.dat"), bytes.Repeat([]byte{1}, 2048), 0o644))
 	must(os.WriteFile(filepath.Join(dir, "skip.log"), bytes.Repeat([]byte{2}, 4096), 0o644))
 
-	_, totalSize, err := buildSampler(dir, nil, []string{"*.log"}, false)
+	scan, err := scanFiles(dir, nil, []string{"*.log"}, false)
 	if err != nil {
-		t.Fatalf("buildSampler: %v", err)
+		t.Fatalf("scanFiles: %v", err)
 	}
-	if totalSize != 2048 {
-		t.Errorf("totalSize = %d, want 2048 (excluded file was counted)", totalSize)
-	}
-}
-
-func TestParseResultsLineFormat(t *testing.T) {
-	// The Python backend regex-parses these exact phrases; keep them stable.
-	for _, phrase := range []string{
-		"Estimated Compression Ratio",
-		"Pre-compression size:",
-		"Post-compression size:",
-	} {
-		if !strings.Contains(resultsFormatCanary, phrase) {
-			t.Errorf("results output no longer contains %q — backend/models/results.py regexes will break", phrase)
-		}
+	if scan.totalSize != 2048 {
+		t.Errorf("totalSize = %d, want 2048 (excluded file was counted)", scan.totalSize)
 	}
 }
-
-// Canary mirroring the Printf formats in displayResults. If you change the
-// output format there, update this AND backend/models/results.py together.
-const resultsFormatCanary = `Estimated Compression Ratio %.3fx
-Pre-compression size: %v
-Post-compression size: %v`

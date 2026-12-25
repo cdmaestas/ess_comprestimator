@@ -84,11 +84,18 @@ export default function ResultsPanel({ result, jobId }: Props) {
                 ? `${((1 - result.compressed_size / result.initial_size) * 100).toFixed(1)}%`
                 : '—'],
             result.skipped_bytes_mb != null && result.skipped_bytes_mb > 0
-              ? ['Skipped (incompressible)', (() => {
-                  const total = result.initial_size + result.skipped_bytes_mb
+              ? ['Incompressible (counted 1:1)', (() => {
+                  const total = result.initial_size
                   const pct = total > 0 ? (result.skipped_bytes_mb / total * 100).toFixed(1) : '0.0'
                   return `${fmtMB(result.skipped_bytes_mb)} (${pct}% of sample) — likely .zip, .jpg, .mp4 or encrypted files`
                 })()] : null,
+            result.unreadable_files > 0
+              ? ['Unreadable files (not in estimate)',
+                  `${result.unreadable_files} (${fmtMB(result.unreadable_mb)})`] : null,
+            result.scan_errors > 0
+              ? ['Unreadable entries during scan', result.scan_errors.toLocaleString()] : null,
+            result.excluded_entries > 0
+              ? ['Excluded entries', result.excluded_entries.toLocaleString()] : null,
             result.total_blocks_read != null
               ? ['Blocks read', result.total_blocks_read.toLocaleString()] : null,
             result.conf_comp != null

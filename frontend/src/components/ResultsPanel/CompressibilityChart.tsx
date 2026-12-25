@@ -15,9 +15,9 @@ interface Props {
 }
 
 export default function CompressibilityChart({ result }: Props) {
-  const compressible = result.initial_size
+  const total = result.initial_size
   const incompressible = result.skipped_bytes_mb || 0
-  const total = compressible + incompressible
+  const compressible = total - incompressible
 
   if (total === 0 || incompressible === 0) {
     return null // Don't show chart if no incompressible data

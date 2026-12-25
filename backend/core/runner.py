@@ -43,7 +43,7 @@ def _build_cli_args(state: JobState) -> list[str]:
         args.append("--exhaustive-sample")
     elif req.sampling_percentage is not None:
         # v2 flag takes an integer, no % suffix
-        args += ["--sampling-percentage", str(int(req.sampling_percentage))]
+        args += ["--sampling-percentage", str(req.sampling_percentage)]
 
     if req.skip_hidden:
         args.append("--exclude-hidden")
@@ -63,9 +63,15 @@ async def _mock_run(state: JobState) -> None:
         "[MOCK] Running compression on sample…",
         "",
         "-- Comprestimator Results ---------------",
-        "Estimated Compression Ratio 2.400x",
+        "Estimated Compression Ratio (full sample): 2.400x",
+        "Compression Ratio (compressible data only): 2.400x",
         "Pre-compression size: 128.00 MB",
         "Post-compression size: 53.33 MB",
+        "Incompressible: 0.00 bytes (0.0%)",
+        "Samples: 8192",
+        "Unreadable files: 0 (0.00 bytes)",
+        "Unreadable entries during scan: 0",
+        "Excluded entries: 0",
         "",
         "Note: FCM4 drives are limited to 4x physical space. Use a compression ratio of 4x when provisioning vdisksets.",
     ]
@@ -77,6 +83,8 @@ async def _mock_run(state: JobState) -> None:
         initial_size=128.0,
         compressed_size=53.33,
         compression_ratio=2.4,
+        compressible_ratio=2.4,
+        sample_count=8192,
         interpretation="2.40x — Good compression candidate",
     )
 
