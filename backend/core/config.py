@@ -8,6 +8,8 @@ Override any value at runtime via environment or a .env file:
 import os
 from pathlib import Path
 
+from backend.core.paths import SCAN_ROOTS_VAR, parse_scan_roots
+
 
 def _get_comprestimator_path() -> str:
     env_path = os.environ.get("COMPRESTIMATOR_PATH")
@@ -38,3 +40,7 @@ MAX_CONCURRENT_JOBS: int = _get_max_concurrent_jobs()
 # When True the runner returns a synthetic result without invoking the binary.
 # Useful for frontend development where the Go binary is unavailable.
 MOCK_BINARY: bool = os.environ.get("MOCK_BINARY", "").lower() in ("1", "true", "yes")
+
+# Extra directories that may be analysed, e.g. "/gpfs/fs1:/ibm/fs1".
+# A bad entry raises here, which stops the server before it starts.
+SCAN_ROOTS = parse_scan_roots(os.environ.get(SCAN_ROOTS_VAR, ""))

@@ -123,8 +123,21 @@ The analysis path is resolved to its real absolute path (symlinks followed) and 
 | `/Volumes/*` (macOS) | External and network drives |
 | `/media/*`, `/mnt/*` (Linux) | Mounted drives |
 | `/tmp`, `/private/tmp` | Temporary files |
+| entries in `COMPRESTIMATOR_SCAN_ROOTS` | Storage Scale and other mounts you list |
 
-Requests targeting paths outside these roots (e.g. `/etc`, `/usr`, `/root`) are rejected with HTTP 403. This prevents another local process or a malicious `localhost` request from probing sensitive system paths.
+Requests targeting paths outside these roots are rejected (HTTP 403 from the API, a tool error from the MCP server). This prevents another local process or a malicious `localhost` request from probing sensitive system paths.
+
+### Analysing Storage Scale filesystems
+
+`/gpfs` and `/ibm` are not allowed by default. List the mounts to open, separated by colons:
+
+```bash
+COMPRESTIMATOR_SCAN_ROOTS=/gpfs/fs1:/ibm/fs1 ./dev.sh
+```
+
+Set the same variable in your MCP host's `env` block if you use the MCP server. The server will not start if an entry is relative, missing, not a directory, or is (or contains) a system directory such as `/etc`, `/usr`, `/var` or `/root`.
+
+> **Shared nodes:** the API has no login. Any user on the same machine can use it to run analyses with the permissions of the account that started it. Run it as an ordinary user, not as root.
 
 ### API response filtering
 
@@ -374,6 +387,7 @@ chmod +x .git/hooks/pre-commit .git/hooks/pre-push
 | `COMPRESTIMATOR_PATH` | `./ess_comprestimator` | Path to the Go binary |
 | `MOCK_BINARY` | `false` | Return synthetic results without invoking the binary |
 | `MAX_CONCURRENT_JOBS` | `3` | Maximum parallel analysis jobs (must be an integer ≥ 1) |
+| `COMPRESTIMATOR_SCAN_ROOTS` | none | Extra directories that may be analysed, colon-separated |
 | `DEV_CORS` | *(unset)* | Set to `true` to allow the Vite dev server origin — **never set in production** |
 
 ---
@@ -473,6 +487,7 @@ sampling. Use it to ensure consistent, accurate interpretations.
 |---|---|---|
 | `MOCK_BINARY` | `false` | Return synthetic results without invoking the Go binary |
 | `MCP_ANALYSE_TIMEOUT` | `300` | Seconds to wait for a job before returning "still running" |
+| `COMPRESTIMATOR_SCAN_ROOTS` | none | Extra directories that may be analysed, colon-separated |
 | `COMPRESTIMATOR_PATH` | `./ess_comprestimator` | Path to the compiled Go binary |
 
 ---

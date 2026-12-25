@@ -31,6 +31,7 @@ from mcp.server.mcpserver import MCPServer
 
 from backend.core import config
 from backend.core.job_registry import registry
+from backend.core.paths import resolve_analysis_path
 from backend.core.runner import run_job
 from backend.models.job import JobRequest, JobState, JobStatus, JobSummary
 from backend.models.results import CompressionResult
@@ -158,8 +159,9 @@ async def analyse_path(
     exclude: Glob patterns or filenames to skip (e.g. '*.log', 'node_modules').
     skip_hidden: Skip hidden files and directories (names starting with '.'). Default false.
     """
+    # Same confinement as the REST API; raises, so the client sees a tool error.
     req = JobRequest(
-        path=path,
+        path=resolve_analysis_path(path, config.SCAN_ROOTS),
         exhaustive_sampling=exhaustive_sampling,
         sampling_percentage=sampling_percentage,
         exclude=exclude or [],
